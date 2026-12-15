@@ -26,7 +26,6 @@ a{color:#9db4ff}
 <main>
 <h1>Price Promise Arbiter</h1>
 <p class="sub">A GenLayer dApp that arbitrates retail price-match promises. Submit a merchant product page and a competitor page for the same product; GenLayer validators independently fetch both live pages, extract prices, verify it is really the same product, and reach consensus on whether a refund is due.</p>
-
 <section class="card">
 <h2>1. Network &amp; contract</h2>
 <label>Network</label>
@@ -41,10 +40,9 @@ a{color:#9db4ff}
 <button id="useGenerated" class="secondary">Use generated test account</button>
 <p id="account" class="sub">No account connected. Reads work without an account; writes need a wallet or a generated test account.</p>
 </section>
-
 <section class="card">
 <h2>2. Deploy a contract (optional)</h2>
-<p class="sub">Deploys the contract source straight from GitHub with the GenLayer SDK. On studionet the generated account is funded automatically. Never use a generated account with real funds.</p>
+<p class="sub">Deploys the contract source straight from GitHub with the GenLayer SDK, including estimated transaction fees. On studionet the generated account is funded automatically. Never use a generated account with real funds.</p>
 <label>Contract source</label>
 <select id="source">
 <option value="https://raw.githubusercontent.com/zainuriadhim/genlayer-price-promise-dapp/main/contracts/price_promise_arbiter.py">PricePromiseArbiter (this dApp)</option>
@@ -53,7 +51,6 @@ a{color:#9db4ff}
 <button id="deploy">Deploy contract</button>
 <pre id="deployOut">Not deployed yet.</pre>
 </section>
-
 <section class="card">
 <h2>3. Submit a price-match claim</h2>
 <label>Product name</label><input id="product" placeholder="e.g. Sony WH-1000XM5 wireless headphones black">
@@ -61,7 +58,6 @@ a{color:#9db4ff}
 <label>Competitor product URL</label><input id="competitor" placeholder="https://competitor.example/product">
 <button id="submit">Submit claim</button>
 </section>
-
 <section class="card">
 <h2>4. Resolve &amp; inspect claims</h2>
 <label>Claim id</label><input id="claimId" placeholder="1">
@@ -69,52 +65,30 @@ a{color:#9db4ff}
 <button id="refresh" class="secondary">Refresh claim list</button>
 <div id="claims"></div>
 </section>
-
 <section class="card"><h2>Transaction log</h2><pre id="log">Ready.</pre></section>
 </main>
-
 <script type="module">
 import { createClient, createAccount } from "genlayer-js";
 import { studionet, testnetBradbury, testnetAsimov } from "genlayer-js/chains";
-
 const chains = { studionet, testnetBradbury, testnetAsimov };
-const explorers = {
-  studionet: "https://explorer-studio.genlayer.com",
-  testnetBradbury: "https://explorer-bradbury.genlayer.com",
-  testnetAsimov: "https://explorer-asimov.genlayer.com"
-};
+const explorers = { studionet: "https://explorer-studio.genlayer.com", testnetBradbury: "https://explorer-bradbury.genlayer.com", testnetAsimov: "https://explorer-asimov.genlayer.com" };
 const $ = (id) => document.getElementById(id);
 let account = null;
 let provider = null;
-
-function log(message) {
-  const el = $("log");
-  el.textContent += "\n" + new Date().toISOString() + "  " + message;
-  el.scrollTop = el.scrollHeight;
-}
-function chain() { return chains[$("network").value]; }
-function client() {
-  const options = { chain: chain() };
-  if (account) options.account = account;
-  if (provider) options.provider = provider;
-  return createClient(options);
-}
-function contractAddress() {
-  const value = $("contract").value.trim();
-  if (!/^0x[0-9a-fA-F]{40}$/.test(value)) throw new Error("Enter a valid contract address first (or deploy one above).");
-  return value;
-}
+function log(message) { const el = $("log"); el.textContent += "\n" + new Date().toISOString() + "  " + message; el.scrollTop = el.scrollHeight; }
+function client() { const options = { chain: chains[$("network").value] }; if (account) options.account = account; if (provider) options.provider = provider; return createClient(options); }
+function contractAddress() { const value = $("contract").value.trim(); if (!/^0x[0-9a-fA-F]{40}$/.test(value)) throw new Error("Enter a valid contract address first (or deploy one above)."); return value; }
 function findAddress(value, seen = new Set()) {
   if (!value || typeof value !== "object" || seen.has(value)) return null;
   seen.add(value);
-  for (const key of ["toAddress", "contractAddress", "recipient", "address", "to"]) {
-    if (typeof value[key] === "string" && /^0x[0-9a-fA-F]{40}$/.test(value[key])) return value[key];
-  }
-  for (const item of Object.values(value)) {
-    const found = findAddress(item, seen);
-    if (found) return found;
-  }
+  for (const key of ["toAddress", "contractAddress", "recipient", "address", "to"]) { if (typeof value[key] === "string" && /^0x[0-9a-fA-F]{40}$/.test(value[key])) return value[key]; }
+  for (const item of Object.values(value)) { const found = findAddress(item, seen); if (found) return found; }
   return null;
+}
+async function feesFor(c) {
+  const estimate = await c.estimateTransactionFees({ leaderTimeunitsAllocation: 100n, validatorTimeunitsAllocation: 200n, rotations: [0n] });
+  log("Estimated fees: feeValue=" + estimate.feeValue.toString());
+  return { distribution: estimate.distribution, feeValue: estimate.feeValue };
 }
 async function waitDecision(c, hash, label) {
   log(label + " submitted: " + hash);
@@ -125,10 +99,8 @@ async function waitDecision(c, hash, label) {
   log(label + " decided. successful=" + successful);
   return { receipt, final, successful };
 }
-
 $("contract").value = localStorage.getItem("pricePromiseContract") || "";
 $("contract").addEventListener("change", () => localStorage.setItem("pricePromiseContract", $("contract").value.trim()));
-
 $("connect").onclick = async () => {
   try {
     if (!window.ethereum) throw new Error("No injected wallet found. Use a generated test account instead.");
@@ -139,18 +111,16 @@ $("connect").onclick = async () => {
     log("Wallet connected: " + account);
   } catch (e) { log("Connect failed: " + e.message); }
 };
-
 $("useGenerated").onclick = async () => {
   try {
     account = createAccount();
     provider = null;
     $("account").textContent = "Generated test account: " + account.address;
     log("Generated test account: " + account.address);
-    try { await client().fundAccount({ address: account.address, amount: 10000000000000000000n }); log("Account funded via faucet."); }
-    catch (e) { log("Faucet funding skipped/failed (normal on testnets without a public faucet): " + e.message); }
+    try { await client().fundAccount({ address: account.address, amount: 100000000000000000000n }); log("Account funded via faucet."); }
+    catch (e) { log("Faucet funding skipped/failed: " + e.message); }
   } catch (e) { log("Generated account failed: " + e.message); }
 };
-
 $("deploy").onclick = async () => {
   const button = $("deploy"); button.disabled = true;
   try {
@@ -160,56 +130,44 @@ $("deploy").onclick = async () => {
     const code = await (await fetch(sourceUrl)).text();
     if (!code.includes("gl.Contract")) throw new Error("Fetched source does not look like a GenLayer contract.");
     const c = client();
-    const hash = await c.deployContract({ code, args: [] });
+    const hash = await c.deployContract({ code, args: [], fees: await feesFor(c) });
     const { receipt, final } = await waitDecision(c, hash, "Deploy");
     const address = findAddress(final) || findAddress(receipt);
     const explorer = explorers[$("network").value];
     $("deployOut").textContent = JSON.stringify({ network: $("network").value, tx: hash, contract: address, explorerContract: address ? explorer + "/contracts/" + address : null, explorerAddress: address ? explorer + "/address/" + address : null, explorerTx: explorer + "/tx/" + hash }, null, 2);
-    if (address && sourceUrl.includes("price_promise")) {
-      $("contract").value = address;
-      localStorage.setItem("pricePromiseContract", address);
-    }
+    if (address && sourceUrl.includes("price_promise")) { $("contract").value = address; localStorage.setItem("pricePromiseContract", address); }
     log("Deployed contract: " + address);
-  } catch (e) {
-    $("deployOut").textContent = "Deploy failed: " + e.message;
-    log("Deploy failed: " + e.message);
-  } finally { button.disabled = false; }
+  } catch (e) { $("deployOut").textContent = "Deploy failed: " + e.message; log("Deploy failed: " + e.message); } finally { button.disabled = false; }
 };
-
 $("submit").onclick = async () => {
   const button = $("submit"); button.disabled = true;
   try {
     if (!account) throw new Error("Connect a wallet or use a generated test account first.");
     const c = client();
-    const params = { address: contractAddress(), functionName: "submit_claim", args: [$("product").value.trim(), $("merchant").value.trim(), $("competitor").value.trim()], value: 0n };
-    try { const fee = await c.estimateTransactionFees(params); log("Estimated fees: " + JSON.stringify(fee, (k, v) => typeof v === "bigint" ? v.toString() : v)); } catch (e) { log("Fee estimation skipped: " + e.message); }
-    const hash = await c.writeContract(params);
+    const hash = await c.writeContract({ address: contractAddress(), functionName: "submit_claim", args: [$("product").value.trim(), $("merchant").value.trim(), $("competitor").value.trim()], value: 0n, fees: await feesFor(c) });
     await waitDecision(c, hash, "Submit claim");
     await refresh();
   } catch (e) { log("Submit failed: " + e.message); } finally { button.disabled = false; }
 };
-
 $("resolve").onclick = async () => {
   const button = $("resolve"); button.disabled = true;
   try {
     if (!account) throw new Error("Connect a wallet or use a generated test account first.");
     const c = client();
-    const hash = await c.writeContract({ address: contractAddress(), functionName: "resolve_claim", args: [$("claimId").value.trim()], value: 0n });
+    const hash = await c.writeContract({ address: contractAddress(), functionName: "resolve_claim", args: [$("claimId").value.trim()], value: 0n, fees: await feesFor(c) });
     await waitDecision(c, hash, "Resolve claim");
     const claim = await c.readContract({ address: contractAddress(), functionName: "get_claim", args: [$("claimId").value.trim()] });
     log("Claim result: " + claim);
     await refresh();
   } catch (e) { log("Resolve failed: " + e.message); } finally { button.disabled = false; }
 };
-
 async function refresh() {
   try {
     const c = client();
     const raw = await c.readContract({ address: contractAddress(), functionName: "list_claims", args: [] });
     const claims = JSON.parse(raw);
     if (!claims.length) { $("claims").innerHTML = "<p class='sub'>No claims yet.</p>"; return; }
-    $("claims").innerHTML = "<table><tr><th>ID</th><th>Product</th><th>Status</th><th>Merchant</th><th>Competitor</th><th>Refund</th></tr>" +
-      claims.map((x) => "<tr><td>" + x.id + "</td><td>" + x.product_name + "</td><td><span class='badge'>" + x.status + "</span></td><td>" + x.merchant_price + " " + x.currency + "</td><td>" + x.competitor_price + " " + x.currency + "</td><td>" + x.refund_due + "</td></tr>").join("") + "</table>";
+    $("claims").innerHTML = "<table><tr><th>ID</th><th>Product</th><th>Status</th><th>Merchant</th><th>Competitor</th><th>Refund</th></tr>" + claims.map((x) => "<tr><td>" + x.id + "</td><td>" + x.product_name + "</td><td><span class='badge'>" + x.status + "</span></td><td>" + x.merchant_price + " " + x.currency + "</td><td>" + x.competitor_price + " " + x.currency + "</td><td>" + x.refund_due + "</td></tr>").join("") + "</table>";
     log("Loaded " + claims.length + " claim(s) from chain.");
   } catch (e) { log("Refresh failed: " + e.message); }
 }
