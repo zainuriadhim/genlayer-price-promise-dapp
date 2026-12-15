@@ -52,3 +52,8 @@ Or simply open the live demo above. To use it: pick studionet, click **Use gener
 - Merchant allow-lists and claim expiry windows would suit a production retailer integration.
 
 Built for the GenLayer Builders program.
+## Deployed contract (studionet)
+
+- Contract: https://explorer-studio.genlayer.com/address/0x61Da8D125B8E40533B2D92b48f0C379CDdF44a29
+- Verified end-to-end on 2026-12-15: claim 1 ("A Light in the Attic book", books.toscrape.com merchant vs competitor URL) resolved by validator consensus to `no_match` with both prices extracted as 51.77 GBP and refund 0.00.
+- Paste the contract address into the live demo to inspect existing claims, or deploy your own instance from the demo.
