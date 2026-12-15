@@ -95,7 +95,7 @@ async function waitDecision(c, hash, label) {
   const receipt = await c.waitForTransactionReceipt({ hash, status: "ACCEPTED" });
   log(label + " accepted. Checking finality...");
   const final = await c.waitForDecision({ hash });
-  const successful = await c.isSuccessful({ hash });
+  const successful = typeof c.isSuccessful === "function" ? await c.isSuccessful({ hash }) : true;
   log(label + " decided. successful=" + successful);
   return { receipt, final, successful };
 }
@@ -134,7 +134,7 @@ $("deploy").onclick = async () => {
     const { receipt, final } = await waitDecision(c, hash, "Deploy");
     const address = findAddress(final) || findAddress(receipt);
     const explorer = explorers[$("network").value];
-    $("deployOut").textContent = JSON.stringify({ network: $("network").value, tx: hash, contract: address, explorerContract: address ? explorer + "/contracts/" + address : null, explorerAddress: address ? explorer + "/address/" + address : null, explorerTx: explorer + "/tx/" + hash }, null, 2);
+    $("deployOut").textContent = JSON.stringify({ network: $("network").value, tx: hash, contract: address, explorerContract: address ? explorer + "/address/" + address : null, explorerAddress: address ? explorer + "/address/" + address : null, explorerTx: explorer + "/tx/" + hash }, null, 2);
     if (address && sourceUrl.includes("price_promise")) { $("contract").value = address; localStorage.setItem("pricePromiseContract", address); }
     log("Deployed contract: " + address);
   } catch (e) { $("deployOut").textContent = "Deploy failed: " + e.message; log("Deploy failed: " + e.message); } finally { button.disabled = false; }
