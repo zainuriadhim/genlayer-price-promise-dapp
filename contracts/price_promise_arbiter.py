@@ -53,22 +53,22 @@ def _parse_decision(raw: typing.Any) -> dict:
         raise ValueError("[LLM_ERROR] Decisive verdict without both prices")
     refund = 0.0
     if verdict == "price_match_due" and merchant_price > competitor_price:
-        refund = round(merchant_price - competitor_price, 2)
+        refund = round(merchant_price - competitor_price, 2)  # formatted as string below: floats are not calldata-encodable
     return {
         "verdict": verdict,
         "same_product": bool(data.get("same_product", False)),
-        "merchant_price": merchant_price,
-        "competitor_price": competitor_price,
+        "merchant_price": f"{merchant_price:.2f}",
+        "competitor_price": f"{competitor_price:.2f}",
         "currency": str(data.get("currency", ""))[:8].upper(),
-        "refund_due": refund,
+        "refund_due": f"{refund:.2f}",
         "reason": str(data.get("reason", ""))[:1000],
     }
 
 
-def _prices_close(a: float, b: float) -> bool:
-    if a <= 0 or b <= 0:
-        return a == b
-    return abs(a - b) / max(a, b) * 100.0 <= PRICE_TOLERANCE_PCT
+def _prices_close(a: typing.Any, b: typing.Any) -> bool:
+    if _to_price(a) <= 0 or _to_price(b) <= 0:
+        return _to_price(a) == _to_price(b)
+    return abs(_to_price(a) - _to_price(b)) / max(_to_price(a), _to_price(b)) * 100.0 <= PRICE_TOLERANCE_PCT
 
 
 def _decisions_equivalent(leader: dict, validator: dict) -> bool:
