@@ -1,0 +1,13 @@
+{
+  "name": "genlayer-price-promise-dapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GenLayer dApp that arbitrates price-match promises with validator consensus over live product pages.",
+  "type": "module",
+  "scripts": {
+    "serve": "npx --yes serve . -l 8000"
+  },
+  "dependencies": {
+    "genlayer-js": "latest"
+  }
+}
